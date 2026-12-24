@@ -32,16 +32,16 @@ h2 small{display:block;font:700 clamp(20px,2vw,29px)/1.15 Instrument,system-ui,s
 .hero h1{font-size:clamp(46px,min(8vw,13.5vh),128px)}
 .hero .copy{top:clamp(76px,9vh,110px);bottom:auto}
 #rail{position:fixed;z-index:5;right:4px;top:50%;transform:translateY(-50%);display:grid;mix-blend-mode:normal}
-#rail a{width:44px;height:36px;display:grid;place-items:center;position:relative;text-decoration:none}
+#rail a{width:44px;height:min(34px,4.7vh);display:grid;place-items:center;position:relative;text-decoration:none}
 #rail i{width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #120b08;transition:transform .2s}
 #rail a[aria-current] i{transform:scale(1.6);background:#120b08;border-color:#fff}
 #rail b{position:absolute;right:42px;background:#120b08;color:#fff;padding:4px 10px;opacity:0;pointer-events:none;font-size:15px}
 #rail a:hover b,#rail a:focus-visible b{opacity:1}
 footer{background:#fff6e3;color:#1b0f14;padding:clamp(40px,6vw,88px) var(--pad) 40px}
 footer h2{font-size:clamp(60px,11vw,168px)}
-footer ul{list-style:none;margin:clamp(24px,3vw,44px) calc(var(--pad)*-1);padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+footer ul{list-style:none;margin:clamp(24px,3vw,44px) calc(var(--pad)*-1);padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 footer li a{display:flex;flex-direction:column;justify-content:space-between;gap:28px;height:100%;min-height:clamp(170px,19vw,270px);padding:22px var(--pad) 22px 22px;background:var(--c);text-decoration:none}
-footer li:nth-child(4n+1) a{padding-left:var(--pad)}
+footer li:nth-child(5n+1) a{padding-left:var(--pad)}
 footer li b{font-size:clamp(23px,2.3vw,33px);line-height:1.05}
 footer li span{text-decoration:underline;text-underline-offset:3px}
 footer li a:hover{background:#1b0f14;color:#fff6e3}
@@ -59,7 +59,7 @@ footer li a:hover{background:#1b0f14;color:#fff6e3}
   #smuggle h2{font-size:15.4vw}
   .hero .copy{padding-right:0}
   footer ul{grid-template-columns:repeat(2,minmax(0,1fr))}
-  footer li a,footer li:nth-child(4n+1) a{padding:16px;min-height:150px}
+  footer li a,footer li:nth-child(5n+1) a{padding:16px;min-height:150px}
 }
 @media(max-height:680px){.scene h2{font-size:clamp(56px,15vh,110px)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}

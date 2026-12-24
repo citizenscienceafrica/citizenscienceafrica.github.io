@@ -1,9 +1,11 @@
 // One drawing per story. Each entry is set up with (width, height, pixelRatio, still)
-// and returns draw(context, seconds, pointer).
+// and returns draw(context, seconds, pointer). `made` collects the working canvases so that
+// site.js can free them when a scene is far off screen.
 const SCENES = (() => {
 const TAU = Math.PI * 2;
 const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
-const sheet = (w, h, d) => { const v = document.createElement('canvas'); v.width = Math.max(1, w * d); v.height = Math.max(1, h * d); const c = v.getContext('2d'); c.scale(d, d); return [v, c]; };
+const made = [];
+const sheet = (w, h, d) => { const v = document.createElement('canvas'); made.push(v); v.width = Math.max(1, w * d); v.height = Math.max(1, h * d); const c = v.getContext('2d'); c.scale(d, d); return [v, c]; };
 const disc = (c, x, y, r, f) => { c.fillStyle = f; c.beginPath(); c.arc(x, y, Math.max(0, r), 0, TAU); c.fill(); };
 const line = (c, pts, w, s) => { c.strokeStyle = s; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); };
 const poly = (c, pts, f) => { c.fillStyle = f; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill(); };
@@ -298,5 +300,156 @@ function refuse(W, H, d) {
         const l = 'ACGT'[(k + ((t * .5 + o.q * 9) % 9 < .5 ? 1 : 0)) % 4]; if (o.v < 1) c.globalAlpha = o.v; c.fillText(l, X, Y); c.globalAlpha = 1; } }
   };
 }
-return { march, sniff, bleed, map, smuggle, brew, watch, witness, release, refuse };
+/* Ninety-four candles; passing over them lights them */
+function count(W, H, d, still) {
+  const wide = W > 760, R = rng(94), cols = wide ? 16 : 10, x0 = wide ? W * .36 : W * .06, x1 = wide ? W * .94 : W * .87, y0 = H * (wide ? .15 : .12), y1 = H * (wide ? .56 : .5);
+  const rows = Math.ceil(94 / cols), cw = (x1 - x0) / cols, ch = (y1 - y0) / (rows - 1 || 1), s = Math.min(cw * .32, ch * .26), [bg, b] = sheet(W, H, d), C = [];
+  for (let i = 0; i < 94; i++) { const h = s * (1.5 + R() * 1.1), o = { x:x0 + cw * (i % cols + .5) + (R() - .5) * cw * .2, y:y0 + ch * (i / cols | 0) + s * .8, h, q:R() * TAU, lit:R() < (still ? .6 : .16) ? 1 : 0, v:0 }; if (still) o.v = o.lit; C.push(o);
+    b.fillStyle = '#25103f'; b.beginPath(); b.ellipse(o.x, o.y + 2, s * 1.05, s * .3, 0, 0, TAU); b.fill(); b.fillStyle = '#efe3ff'; b.beginPath(); b.roundRect(o.x - s * .5, o.y - h, s, h, [s * .22, s * .3, 3, 3]); b.fill(); b.fillStyle = '#b79bdc'; b.fillRect(o.x + s * .14, o.y - h + s * .2, s * .36, h - s * .2); line(b, [[o.x, o.y - h], [o.x, o.y - h - s * .28]], s * .11, '#25103f'); }
+  const [halo, hc] = sheet(s * 7, s * 7, 1), g = hc.createRadialGradient(s * 3.5, s * 3.5, 0, s * 3.5, s * 3.5, s * 3.5); g.addColorStop(0, 'rgba(255,190,70,.55)'); g.addColorStop(1, 'rgba(255,190,70,0)'); hc.fillStyle = g; hc.fillRect(0, 0, s * 7, s * 7);
+  return (c, t, p) => {
+    for (const o of C) { if (p.on && Math.hypot(p.x - o.x, p.y - (o.y - o.h)) < Math.max(s * 2.6, 34)) o.lit = 1; o.v += (o.lit - o.v) * .1; if (o.v > .02) { c.globalAlpha = o.v; c.drawImage(halo, o.x - s * 3.5, o.y - o.h - s * 4.1, s * 7, s * 7); } }
+    c.globalAlpha = 1; c.drawImage(bg, 0, 0, W, H);
+    for (const o of C) if (o.v > .02) { const f = s * o.v * (1 + .1 * Math.sin(t * 7 + o.q)), lean = Math.sin(t * 2.3 + o.q) * .1 + (p.on ? Math.max(-.5, Math.min(.5, (o.x - p.x) / 500)) * Math.max(0, 1 - Math.hypot(p.x - o.x, p.y - o.y) / 260) : 0);
+      c.save(); c.translate(o.x, o.y - o.h - s * .1); c.rotate(lean); for (const [k, col] of [[1, '#ff9b1a'], [.6, '#fff0b0']]) { c.fillStyle = col; c.beginPath(); c.moveTo(0, -1.7 * f * k); c.bezierCurveTo(.25 * f * k, -1.1 * f * k, .55 * f * k, -.6 * f * k, 0, 0); c.bezierCurveTo(-.55 * f * k, -.6 * f * k, -.25 * f * k, -1.1 * f * k, 0, -1.7 * f * k); c.fill(); } c.restore(); }
+  };
+}
+
+/* A heap of scrap: one pipe is hot, and the needle knows */
+function scan(W, H, d) {
+  const wide = W > 760, S = spot(W, H), R = rng(235), cx = S.x, cy = H * (wide ? .34 : .29), rx = wide ? W * .27 : W * .44, ry = H * (wide ? .22 : .15), [bg, b] = sheet(W, H, d), ink = '#1c0508';
+  dots(b, 0, 0, W, H, 15, '#c00a22', (x, y) => Math.max(0, 1 - Math.hypot((x - cx) / rx, (y - cy) / ry) * .5) * .9);
+  const hot = { x:cx + rx * (wide ? .32 : .3), y:cy + ry * .05, q:-.5, l:Math.min(W, H) * .34, w:Math.min(W, H) * .062 };
+  const pipe = (c, o, a, z) => { c.save(); c.translate(o.x, o.y); c.rotate(o.q); c.fillStyle = ink; c.beginPath(); c.roundRect(-o.l / 2 - 3, -o.w / 2 - 3, o.l + 6, o.w + 6, 5); c.fill(); c.fillStyle = a; c.fillRect(-o.l / 2, -o.w / 2, o.l, o.w); c.fillStyle = z; c.fillRect(-o.l / 2, o.w * .1, o.l, o.w * .4); c.fillStyle = a; c.fillRect(-o.l / 2 + o.w * .5, -o.w * .72, o.w * .4, o.w * 1.44); c.fillStyle = ink; c.beginPath(); c.ellipse(o.l / 2, 0, o.w * .2, o.w * .5, 0, 0, TAU); c.fill(); c.restore(); };
+  const m0 = Math.min(W, H);
+  for (let i = 0; i < 46; i++) { const q = R() * TAU, m = Math.sqrt(R()), x = cx + Math.cos(q) * rx * m, y = cy + Math.sin(q) * ry * m; if (i % 6 === 5) { const r = m0 * (.03 + R() * .035); b.strokeStyle = ink; b.lineWidth = r * .75; b.beginPath(); b.arc(x, y, r, 0, TAU); b.stroke(); b.strokeStyle = '#f1cdbb'; b.lineWidth = r * .45; b.beginPath(); b.arc(x, y, r, 0, TAU); b.stroke(); } else pipe(b, { x, y, q:R() * 3.1, l:m0 * (.13 + R() * .2), w:m0 * (.02 + R() * .035) }, ['#fff3e6','#e9b9a6','#8d2430','#d9d2cc'][i % 4], ['#e0c5b5','#c98f7c','#5f1420','#a79d97'][i % 4]); }
+  pipe(b, hot, '#fff3e6', '#e0c5b5');
+  let x = cx, y = cy, n = .1; const P = [];
+  return (c, t, p) => {
+    c.drawImage(bg, 0, 0, W, H);
+    x += ((p.on ? p.x : cx + Math.sin(t * .8) * rx * .8) - x) * .15; y += ((p.on ? p.y : cy + Math.sin(t * 1.3) * ry * .5) - y) * .15;
+    const near = Math.max(.06, 1 - Math.hypot(x - hot.x, y - hot.y) / (m0 * .5)); n += (near + (Math.random() - .5) * .1 * near - n) * .16;
+    if (n > .25) { c.globalAlpha = Math.min(1, (n - .25) * 1.8); pipe(c, hot, '#ffe92e', '#ff9b1a'); c.globalAlpha = 1; }
+    for (let i = 0; i < n * n * 9; i++) if (P.length < 260) { const q = Math.random() * TAU; P.push({ x:hot.x + (Math.random() - .5) * hot.l * .8, y:hot.y - (Math.random() - .5) * hot.l * .35, vx:Math.cos(q) * (2 + Math.random() * 7), vy:Math.sin(q) * (2 + Math.random() * 7), a:1 }); }
+    c.strokeStyle = '#ffe92e'; c.lineCap = 'round'; for (let i = P.length; i--;) { const o = P[i]; o.x += o.vx; o.y += o.vy; o.a -= .03; if (o.a <= 0) { P.splice(i, 1); continue; } c.lineWidth = 1 + o.a * 3; c.beginPath(); c.moveTo(o.x, o.y); c.lineTo(o.x - o.vx * 2.2, o.y - o.vy * 2.2); c.stroke(); }
+    // the meter follows the hand
+    const r = m0 * (wide ? .13 : .15); c.save(); c.translate(x, y); c.fillStyle = ink; c.beginPath(); c.roundRect(-r * 1.1, -r * .82, r * 2.2, r * 1.55, r * .16); c.fill(); c.fillStyle = '#fff3e6'; c.beginPath(); c.roundRect(-r * .95, -r * .68, r * 1.9, r * 1.02, r * .08); c.fill();
+    c.lineCap = 'butt'; [['#19a56d', 0, .4], ['#ffd02e', .4, .7], ['#e3122c', .7, 1]].forEach(([k, a, z]) => { c.strokeStyle = k; c.lineWidth = r * .14; c.beginPath(); c.arc(0, r * .28, r * .74, Math.PI * (1.12 + a * .76), Math.PI * (1.12 + z * .76)); c.stroke(); });
+    const q = Math.PI * (1.12 + Math.max(0, Math.min(1, n)) * .76); line(c, [[0, r * .28], [Math.cos(q) * r * .74, r * .28 + Math.sin(q) * r * .74]], r * .05, ink); disc(c, 0, r * .28, r * .08, ink); disc(c, -r * .6, r * .54, r * .09, n > .55 && t * 8 % 2 < 1 ? '#ffe92e' : '#6b1a24'); c.fillStyle = '#6b1a24'; for (let i = 0; i < 5; i++) c.fillRect(r * (.1 + i * .16), r * .46, r * .07, r * .16); c.restore();
+  };
+}
+
+/* Seeds fall where the hand passes, and grow */
+function sow(W, H, d, still) {
+  const wide = W > 760, R = rng(15), [bg, b] = sheet(W, H, d), rows = [.25, .4, .56].map(k => k * (wide ? 1 : .84)), amp = H * .012, ink = '#2a1206', gy = (k, x) => H * rows[k] + Math.sin(x / W * 5 + k * 2) * amp, x0 = wide ? W * .34 : 0;
+  dots(b, 0, 0, W, H, 16, '#ffd84d', (x, y) => Math.max(0, 1 - y / (H * .5)) * .9);
+  const plants = [], falling = [], cols = ['#c40d2c','#fff6e3','#7a3dbb','#ff5a1f','#2a1206'];
+  const grow = (x, k, a) => { plants.push({ x, k, a, q:R() * TAU, h:H * (.075 + k * .018 + R() * .045), kind:R() * 4 | 0 }); if (plants.length > 130) plants.shift(); };
+  for (let i = 0; i < (wide ? 30 : 16); i++) grow(x0 + R() * (W - x0), i % 3, still ? 1 : R());
+  const leaf = (c, x, y, l, q, f) => { c.save(); c.translate(x, y); c.rotate(q); c.fillStyle = f; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(l * .5, -l * .32, l, 0); c.quadraticCurveTo(l * .5, l * .2, 0, 0); c.fill(); c.restore(); };
+  function plant(c, o, t, p) {
+    const a = Math.min(1, o.a), h = o.h * (1 - Math.pow(1 - a, 3)), y = gy(o.k, o.x), g = ['#1d7a3c','#2f9a45','#0f5c33','#4aa32f'][o.kind];
+    const sway = Math.sin(t * 1.4 + o.q) * .05 + (p.on ? Math.max(0, 1 - Math.hypot(p.x - o.x, p.y - y + h) / 170) * Math.sign(o.x - p.x) * .35 : 0);
+    c.save(); c.translate(o.x, y); c.rotate(sway); line(c, [[0, 2], [0, -h]], Math.max(2, h * .05), g);
+    for (let i = 1; i < 5; i++) if (a > i * .18) { const l = h * .42 * Math.min(1, (a - i * .18) * 4); leaf(c, 0, -h * i * .19, l, i % 2 ? -.5 : Math.PI + .5, g); }
+    if (a > .85) { const s = h * .17 * Math.min(1, (a - .85) * 7); if (o.kind === 0) { for (let i = 0; i < 9; i++) leaf(c, 0, -h, s * 1.5, i * TAU / 9, '#ff7a1a'); disc(c, 0, -h, s * .65, ink); } else if (o.kind === 1) { c.fillStyle = '#fff3b0'; c.beginPath(); c.ellipse(s * .5, -h * .62, s * .42, s * 1.1, .35, 0, TAU); c.fill(); leaf(c, s * .2, -h * .45, s * 1.5, -1.3, g); } else if (o.kind === 2) for (let i = 0; i < 12; i++) disc(c, (i % 3 - 1) * s * .42, -h - (i / 3 | 0) * s * .42, s * .28, '#c40d2c'); else for (const [q, z] of [[-1, .8], [1, .55], [-1, .4]]) { c.fillStyle = '#7a3dbb'; c.beginPath(); c.ellipse(q * s, -h * z, s * .28, s * .85, q * .5, 0, TAU); c.fill(); } }
+    c.restore();
+  }
+  let last = 0, lx = -99, au = 0;
+  const drop = (x, y) => { let k = rows.findIndex((r, i) => gy(i, x) > y); if (k < 0) k = 2; falling.push({ x:x + (R() - .5) * 26, y:Math.min(y, gy(k, x) - 4), k, v:0, f:cols[R() * 5 | 0], r:4 + R() * 3 }); };
+  return (c, t, p) => {
+    const dt = Math.min(.05, Math.max(0, t - last)); last = t; c.drawImage(bg, 0, 0, W, H);
+    if (p.on && Math.abs(p.x - lx) + (p.v > 1 ? 6 : 0) > 24) { lx = p.x; drop(p.x, p.y); } else if (!p.used && !still && t > au) { au = t + .5; drop(x0 + R() * (W - x0), H * .1); }
+    for (let k = 0; k < 3; k++) {
+      c.fillStyle = ['#8a4a1f','#74391a','#5a2c14'][k]; c.beginPath(); c.moveTo(0, gy(k, 0)); for (let x = 0; x <= W; x += 24) c.lineTo(x, gy(k, x)); c.lineTo(W, gy(k, W) + H * .042); for (let x = W; x >= 0; x -= 24) c.lineTo(x, gy(k, x) + H * .034 + Math.sin(x * .05) * 3); c.lineTo(0, gy(k, 0)); c.fill();
+      for (const o of plants) if (o.k === k) { if (o.a < 1) o.a += dt * .42; plant(c, o, t, p); }
+    }
+    for (let i = falling.length; i--;) { const o = falling[i]; o.v += .5; o.y += o.v; c.fillStyle = o.f; c.beginPath(); c.ellipse(o.x, o.y, o.r, o.r * .65, o.y * .05, 0, TAU); c.fill(); if (o.y >= gy(o.k, o.x)) { grow(o.x, o.k, 0); falling.splice(i, 1); } }
+  };
+}
+
+/* Result sheets turn over and get checked by the crowd */
+function tally(W, H, d, still) {
+  const wide = W > 760, R = rng(76), n = wide ? 13 : 7, x0 = wide ? W * .33 : -W * .04, w = (W * 1.02 - x0) / n, h = w * 1.28, rows = Math.ceil(H * (wide ? .58 : .5) / h), S = [];
+  const face = k => { const [v, c] = sheet(w, h, d), m = w * .06; c.fillStyle = '#17201a33'; c.fillRect(m * 1.7, m * 1.7, w - m * 2, h - m * 2); c.fillStyle = k ? (k === 5 ? '#ff5a4a' : '#0b8f4d') : '#ffffff'; c.fillRect(m, m, w - m * 2, h - m * 2); const q = k ? '#fff' : '#b9c0b8'; c.fillStyle = q; c.fillRect(w * .16, h * .14, w * .42, h * .05);
+    if (!k) for (let i = 0; i < 5; i++) { c.fillRect(w * .16, h * (.3 + i * .12), w * .4, h * .025); c.strokeStyle = q; c.strokeRect(w * .64, h * (.27 + i * .12), w * .2, h * .08); }
+    else { const z = rng(k * 77); for (let i = 0; i < 4; i++) { const g = 2 + z() * 4 | 0; for (let j = 0; j < g; j++) line(c, [[w * (.18 + j * .065), h * (.28 + i * .11)], [w * (.17 + j * .065), h * (.355 + i * .11)]], Math.max(1.5, w * .02), '#fff'); if (g > 4) line(c, [[w * .15, h * (.35 + i * .11)], [w * .44, h * (.28 + i * .11)]], Math.max(1.5, w * .02), '#fff'); }
+      if (k === 5) { c.font = `700 ${w * .5}px Instrument, sans-serif`; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText('?', w * .7, h * .86); } else line(c, [[w * .5, h * .74], [w * .62, h * .86], [w * .84, h * .58]], w * .075, '#fff'); } return v; };
+  const F = [0, 1, 2, 3, 4, 5].map(face);
+  for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) S.push({ x:x0 + (i + .5) * w, y:(j + .5) * h - h * .12, q:(R() - .5) * .12, k:R() < .1 ? 5 : 1 + (R() * 4 | 0), f:0, to:still && R() < .5 ? 1 : 0, u:R() });
+  return (c, t, p) => {
+    const ax = p.on ? p.x : x0 + (W - x0) * (.5 + .42 * Math.sin(t * .7)), ay = p.on ? p.y : rows * h * (.45 + .3 * Math.sin(t * 1.1)), z = w * (p.on ? 1.5 : 1.1);
+    for (const o of S) { const m = Math.hypot(o.x - ax, o.y - ay); if (m < z) { o.to = 1; o.at = t; } else if (o.to && !still && t - o.at > 7 + o.u * 9) o.to = 0;
+      o.f += (o.to - o.f) * .13; const flip = Math.cos(o.f * Math.PI), lift = p.on ? Math.max(0, 1 - m / (z * 1.4)) : 0; c.save(); c.translate(o.x, o.y - lift * 8); c.rotate(o.q); c.scale(Math.max(.03, Math.abs(flip)) * (1 + lift * .12), 1 + lift * .12); c.drawImage(F[flip > 0 ? 0 : o.k], -w / 2, -h / 2, w, h); c.restore(); }
+  };
+}
+
+/* A river before and after the mine, with sample tubes at eight sites */
+function test(W, H, d) {
+  const wide = W > 760, R = rng(420), ink = '#1f0d08', [bg, b] = sheet(W, H, d), x0 = wide ? W * .3 : -20, L = W + 40 - x0, ry = x => H * (wide ? .33 : .27) + Math.sin((x - x0) / L * 7.2) * H * (wide ? .075 : .05), rw = H * (wide ? .15 : .105), mx = x0 + L * (wide ? .36 : .34);
+  dots(b, 0, 0, W, H, 15, '#9d3a20', (x, y) => Math.max(0, 1 - y / (H * .7)) * .75);
+  const mix = x => Math.max(0, Math.min(1, (x - mx) / (L * .1)));
+  for (let x = x0; x < W + 20; x += 3) { const k = mix(x), z = wide ? Math.min(1, (x - x0) / (L * .14)) : 1; b.fillStyle = '#6f2412'; b.fillRect(x, ry(x) - rw / 2 * z + 9, 4, rw * z); b.fillStyle = `rgb(${95 + k * 160 | 0},${200 - k * 72 | 0},${235 - k * 215 | 0})`; b.fillRect(x, ry(x) - rw / 2 * z, 4, rw * z); }
+  // the mine and its pipe
+  const my = ry(mx) - rw * .5, u = H * (wide ? .115 : .085); poly(b, [[mx - u * 1.7, my - u * .35], [mx - u * .7, my - u * 1.65], [mx + u * .1, my - u * .95], [mx + u * .75, my - u * 1.4], [mx + u * 1.6, my - u * .35]], ink); poly(b, [[mx - u * .7, my - u * 1.65], [mx - u * .4, my - u * 1.38], [mx - u * .95, my - u * .35], [mx - u * 1.7, my - u * .35]], '#5a2a1c'); b.fillStyle = ink; b.fillRect(mx - u * .16, my - u * .5, u * .32, u * .5); b.fillRect(mx - u * .24, my - u * .1, u * .48, u * .14);
+  const flow = Array.from({ length:wide ? 170 : 90 }, () => ({ x:x0 + R() * L, k:R() - .5, s:.6 + R(), dy:0, l:8 + R() * 22 })), fish = Array.from({ length:wide ? 13 : 8 }, (_, i) => ({ u:R(), k:(R() - .5) * .6, s:H * .013 * (1 + R() * .6), q:R() * TAU, dx:0, dy:0, dead:i % 2 }));
+  const tubes = Array.from({ length:8 }, (_, i) => ({ x:x0 + L * (.1 + i * .115), f:0 })), ts = Math.min(W * .035, H * .042);
+  return (c, t, p) => {
+    c.drawImage(bg, 0, 0, W, H); c.lineCap = 'round';
+    for (const o of flow) { o.x += o.s * 1.6; if (o.x > W + 20) o.x = x0; const y = ry(o.x) + o.k * rw * .85; if (p.on) { const m = Math.hypot(o.x - p.x, y + o.dy - p.y); if (m < 90) o.dy += (y + o.dy > p.y ? 1 : -1) * (1 - m / 90) * 5; } o.dy *= .9; const yy = Math.max(ry(o.x) - rw * .46, Math.min(ry(o.x) + rw * .46, y + o.dy)); if (wide && o.x < x0 + L * .14) continue; c.strokeStyle = mix(o.x) > .5 ? '#c2410c' : '#e6f8ff'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(o.x - o.l, Math.max(ry(o.x - o.l) - rw * .46, Math.min(ry(o.x - o.l) + rw * .46, ry(o.x - o.l) + o.k * rw * .85 + o.dy * .6))); c.lineTo(o.x, yy); c.stroke(); }
+    disc(c, mx, my + 3 + Math.sin(t * 5) * 2, u * .2, '#ffa21a');
+    for (const o of fish) { const span = o.dead ? [mx + L * .1, W * .97 - mx - L * .1] : [x0 + L * .15, mx - x0 - L * .19], drift = o.dead ? (o.u + t * .012) % 1 : .5 + .5 * Math.sin(t * .25 + o.q); let x = span[0] + drift * span[1], y = ry(x) + o.k * rw; if (p.on) { const ax = x + o.dx - p.x, ay = y + o.dy - p.y, m = Math.hypot(ax, ay) + 1; if (m < 120) { o.dx += ax / m * (1 - m / 120) * (o.dead ? 1.5 : 7); o.dy += ay / m * (1 - m / 120) * 2; } } o.dx *= .94; o.dy *= .92; x += o.dx; y = Math.max(ry(x) - rw * .38, Math.min(ry(x) + rw * .38, y + o.dy));
+      c.save(); c.translate(x, y); if (o.dead) c.scale(1, -1); else if (Math.cos(t * .25 + o.q) < 0) c.scale(-1, 1); const w = o.dead ? 0 : Math.sin(t * 9 + o.q) * .35, s = o.s; c.fillStyle = o.dead ? '#fff3e6' : '#123c63'; c.beginPath(); c.ellipse(0, 0, s * 1.7, s * .8, 0, 0, TAU); c.fill(); poly(c, [[-s * 1.3, 0], [-s * 2.5, -s * (.8 + w)], [-s * 2.5, s * (.8 - w)]], c.fillStyle); if (o.dead) { line(c, [[s * .8, -s * .3], [s * 1.2, s * .1]], 1.6, ink); line(c, [[s * 1.2, -s * .3], [s * .8, s * .1]], 1.6, ink); } else disc(c, s, -s * .15, s * .2, '#fff'); c.restore(); }
+    for (const o of tubes) { const y = ry(o.x) + rw * .5 + ts * (1.1 - o.f * .25), near = p.on ? Math.abs(p.x - o.x) < W * .05 && p.y < H * .62 : Math.abs((t * .11 % 1.15) * L + x0 - o.x) < L * .05; o.f += ((near ? 1 : .28) - o.f) * (near ? .1 : .006); const k = mix(o.x), hh = ts * 2.5; c.fillStyle = '#fff3e6'; c.strokeStyle = ink; c.lineWidth = 3; c.beginPath(); c.roundRect(o.x - ts * .38, y, ts * .76, hh, [2, 2, ts * .38, ts * .38]); c.fill(); c.save(); c.clip(); c.fillStyle = k > .5 ? '#ff9a14' : '#4fc3ee'; c.fillRect(o.x - ts, y + hh * (1 - o.f * .85) + Math.sin(t * 3 + o.x) * 2, ts * 2, hh); c.restore(); c.stroke(); c.fillStyle = ink; c.fillRect(o.x - ts * .52, y - ts * .12, ts * 1.04, ts * .24); }
+  };
+}
+
+/* A clinic whose shutters open for whoever comes to look */
+function inspect(W, H, d) {
+  const wide = W > 760, R = rng(450), ink = '#0c2b22', cols = wide ? 6 : 4, rows = wide ? 3 : 4, bw = wide ? W * .53 : W * .8, bx = wide ? W * .4 : W * .06, by = H * (wide ? .13 : .13), bh = H * (wide ? .43 : .37), [bg, b] = sheet(W, H, d);
+  dots(b, 0, 0, W, H, 15, '#8fd9b8', (x, y) => Math.max(0, .9 - y / (H * .8)));
+  b.fillStyle = '#5fae8c'; b.fillRect(bx + 12, by + 12, bw, bh); b.fillStyle = '#fffdf5'; b.fillRect(bx, by, bw, bh); b.fillStyle = '#e3122c'; b.fillRect(bx - 8, by - H * .025, bw + 16, H * .045);
+  const s = H * .035; b.fillStyle = '#fffdf5'; b.fillRect(bx + bw / 2 - s * 1.5, by - H * .075, s * 3, H * .075); b.fillStyle = '#e3122c'; b.fillRect(bx + bw / 2 - s * .25, by - H * .062, s * .5, s * 1.4); b.fillRect(bx + bw / 2 - s * .7, by - H * .062 + s * .45, s * 1.4, s * .5);
+  const cw = bw / cols, ch = (bh - H * .035) / rows, w = cw * .72, h = ch * .74, V = [], kinds = ['shelf','queue','clock','pills','tap','empty'];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) V.push({ x:bx + cw * (i + .5), y:by + H * .03 + ch * (j + .5), k:kinds[(i * 5 + j * 2 + (i * j) % 3) % 6], o:0, q:R() * TAU });
+  function room(c, k, t, q) { const z = Math.min(w, h);
+    c.fillStyle = { shelf:'#ffd02e', queue:'#ff8a7a', clock:'#8fd6f2', pills:'#ffd02e', tap:'#8fd6f2', empty:'#e8dcc6' }[k]; c.fillRect(-w / 2, -h / 2, w, h);
+    if (k === 'shelf' || k === 'empty') for (let i = 0; i < 2; i++) { const y = -h * .02 + i * h * .38; c.fillStyle = ink; c.fillRect(-w * .42, y, w * .84, h * .05); if (k === 'shelf' || i) for (let j = 0; j < (k === 'shelf' ? 4 : 1); j++) { c.fillStyle = ['#e3122c','#1546d8','#fffdf5','#0b8f4d'][j]; c.fillRect(-w * .36 + j * w * .2, y - h * .24, w * .13, h * .24); } }
+    if (k === 'queue') for (let i = 0; i < 4; i++) { const x = -w * .33 + i * w * .22, y = Math.sin(t * 2 + i) * h * .012; c.fillStyle = ink; disc(c, x, -h * .1 + y, z * .1, ink); c.beginPath(); c.roundRect(x - z * .13, h * .03 + y, z * .26, h * .5, z * .1); c.fill(); }
+    if (k === 'clock') { disc(c, 0, 0, z * .38, ink); disc(c, 0, 0, z * .31, '#fffdf5'); for (const [v, l] of [[t * 2 + q, .25], [t * .17 + q, .16]]) line(c, [[0, 0], [Math.sin(v) * z * l, -Math.cos(v) * z * l]], z * .05, ink); }
+    if (k === 'pills') { c.fillStyle = ink; c.beginPath(); c.roundRect(-z * .22, -z * .2, z * .44, z * .58, z * .06); c.fill(); c.fillRect(-z * .26, -z * .36, z * .52, z * .14); c.fillStyle = '#fffdf5'; c.fillRect(-z * .22, -z * .02, z * .44, z * .22); c.fillStyle = '#e3122c'; c.fillRect(-z * .03, z * .01, z * .06, z * .16); c.fillRect(-z * .08, z * .06, z * .16, z * .06); }
+    if (k === 'tap') { line(c, [[-z * .4, -z * .16], [z * .12, -z * .16], [z * .12, 0]], z * .13, ink); line(c, [[-z * .14, -z * .16], [-z * .14, -z * .36]], z * .06, ink); line(c, [[-z * .26, -z * .36], [-z * .02, -z * .36]], z * .07, ink); const f = (t * .7 + q) % 1; disc(c, z * .12, z * (.08 + f * .4), z * .05 * (1 - f * .4), '#1546d8'); }
+  }
+  return (c, t, p) => {
+    c.drawImage(bg, 0, 0, W, H); const ax = p.on ? p.x : bx + bw * (.5 + .45 * Math.sin(t * .6)), ay = p.on ? p.y : by + bh * (.5 + .35 * Math.sin(t * .97)), z = Math.max(cw, ch) * (p.on ? 1.7 : 1.35);
+    for (const o of V) { const want = Math.max(0, Math.min(1, (1 - Math.hypot(o.x - ax, o.y - ay) / z) * 2.4)); o.o += (want - o.o) * (want > o.o ? .16 : .025); c.save(); c.translate(o.x, o.y); c.fillStyle = ink; c.fillRect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8);
+      c.save(); c.beginPath(); c.rect(-w / 2, -h / 2, w, h); c.clip(); if (o.o > .02) room(c, o.k, t, o.q); const g = w / 2 * (1 - o.o * .93); for (const k of [-1, 1]) { c.fillStyle = k < 0 ? '#0b8f6a' : '#0a7d5d'; c.fillRect(k < 0 ? -w / 2 : w / 2 - g, -h / 2, g, h); c.fillStyle = '#ffffff30'; for (let i = 1; i < 7; i++) c.fillRect(k < 0 ? -w / 2 + g * .15 : w / 2 - g * .85, -h / 2 + h * i / 7 - 1, g * .7, 2.5); } c.restore(); c.restore(); }
+  };
+}
+
+/* A lake whose surface moves with the hand, and a tube that takes the sample */
+function dip(W, H, d) {
+  const wide = W > 760, R = rng(65), sl = H * (wide ? .3 : .24), step = 10, N = Math.ceil(W / step) + 2, yy = new Float32Array(N), vy = new Float32Array(N), [bg, b] = sheet(W, H, d), ink = '#06232b';
+  b.fillStyle = '#ffd98a'; b.fillRect(0, 0, W, H * .5); disc(b, W * (wide ? .74 : .72), sl * .75, Math.min(W, H) * .15, '#ff7a45');
+  [['#e79a6a', .5, .1, 3], ['#b8627a', .3, .075, 5], ['#6b4a78', .12, .05, 8]].forEach(([k, o, a, f]) => { b.fillStyle = k; b.beginPath(); b.moveTo(0, H * .5); for (let x = 0; x <= W; x += 8) b.lineTo(x, sl - H * o * .16 - (Math.sin(x / W * f + f) + Math.sin(x / W * f * 2.3)) * H * a * .32); b.lineTo(W, H * .5); b.fill(); });
+  const fish = Array.from({ length:wide ? 26 : 14 }, (_, i) => ({ x:R() * W, y:sl + H * (.1 + R() * .26), vx:(R() < .5 ? -1 : 1) * (.5 + R()), vy:0, s:H * (.011 + R() * .012), f:['#ffd02e','#ff5a1f','#fff3d6','#ff8fc4','#dce319'][i % 5], q:R() * TAU })), bub = [];
+  let tx = W * .66, ty = sl, fill = .3, px = 0, py = 0;
+  const surf = x => { const i = Math.max(0, Math.min(N - 2, x / step)), k = i | 0; return sl + yy[k] + (yy[k + 1] - yy[k]) * (i - k); };
+  return (c, t, p) => {
+    c.drawImage(bg, 0, 0, W, H);
+    if (p.on) { const k = Math.round(p.x / step), f = Math.max(0, 1 - Math.abs(p.y - sl) / (H * .35)); for (let i = -5; i <= 5; i++) if (vy[k + i] !== undefined) vy[k + i] += Math.max(-9, Math.min(9, (p.y - py) * .3 + (p.x - px) * .12 * Math.sign(i || 1))) * f * (1 - Math.abs(i) / 6); px = p.x; py = p.y; if (p.v > 4 && p.y > sl && bub.length < 60) bub.push({ x:p.x, y:p.y, r:2 + R() * 6 }); }
+    for (let n = 0; n < 3; n++) { for (let i = 0; i < N; i++) { const l = yy[Math.max(0, i - 1)], r = yy[Math.min(N - 1, i + 1)]; vy[i] = (vy[i] + (l + r - 2 * yy[i]) * .09 - yy[i] * .006) * .986; } for (let i = 0; i < N; i++) yy[i] = Math.max(-H * .1, Math.min(H * .1, yy[i] + vy[i] * .5)); }
+    const wave = (off, k, a) => { c.fillStyle = k; c.beginPath(); c.moveTo(0, H); for (let i = 0; i < N; i++) c.lineTo(i * step, sl + yy[i] * a + off + Math.sin(i * .17 + t * 1.3 + off) * 4); c.lineTo(W, H); c.fill(); };
+    wave(-6, '#fff3d6', 1); wave(0, '#19b3c4', 1); wave(H * .07, '#0b92a8', .7); wave(H * .17, '#00788f', .4); wave(H * .29, '#00647a', .2);
+    for (const o of fish) { if (p.on) { const ax = o.x - p.x, ay = o.y - p.y, m = Math.hypot(ax, ay) + 1; if (m < 150) { o.vx += ax / m * (1 - m / 150) * .9; o.vy += ay / m * (1 - m / 150) * .5; } } o.vx += Math.sign(o.vx) * (.9 - Math.abs(o.vx)) * .03; o.vy = o.vy * .94 + Math.sin(t + o.q) * .01; o.x += o.vx; o.y += o.vy; if (o.x < -30) o.x = W + 20; if (o.x > W + 30) o.x = -20; o.y = Math.max(sl + H * .07, Math.min(H * (wide ? .62 : .54), o.y));
+      const s = o.s, w = Math.sin(t * 8 + o.q) * .3; c.save(); c.translate(o.x, o.y); c.scale(o.vx < 0 ? -1 : 1, 1); c.fillStyle = o.f; c.beginPath(); c.ellipse(0, 0, s * 1.6, s * .95, 0, 0, TAU); c.fill(); poly(c, [[-s * 1.2, 0], [-s * 2.3, -s * (.85 + w)], [-s * 2.3, s * (.85 - w)]], o.f); c.fillStyle = ink; c.fillRect(-s * .5, -s * .8, s * .25, s * 1.6); c.fillRect(s * .15, -s * .85, s * .25, s * 1.7); disc(c, s, -s * .2, s * .2, ink); c.restore(); }
+    c.strokeStyle = '#d9fbff'; c.lineWidth = 2; for (let i = bub.length; i--;) { const o = bub[i]; o.y -= 1.6 + o.r * .15; o.x += Math.sin(o.y * .06) * .8; if (o.y < surf(o.x)) { bub.splice(i, 1); continue; } c.beginPath(); c.arc(o.x, o.y, o.r, 0, TAU); c.stroke(); }
+    // sampling tube
+    tx += ((p.on ? p.x : W * (wide ? .64 : .5) + Math.sin(t * .5) * W * .12) - tx) * .09; ty += ((p.on ? Math.min(p.y, H * .5) : sl + H * .02 + Math.sin(t * 1.1) * H * .05) - ty) * .09;
+    const w = Math.min(W, H) * (wide ? .075 : .095), h = w * 3.3, top = ty - h * .6, under = Math.max(0, Math.min(1, (top + h - surf(tx)) / h)); fill += (Math.max(.12, under) - fill) * .05;
+    c.save(); c.translate(tx, top); c.rotate(Math.max(-.3, Math.min(.3, (p.on ? p.x - tx : 0) / 300))); line(c, [[0, -H], [0, 0]], 3, ink); c.fillStyle = '#ffffffb0'; c.beginPath(); c.roundRect(-w / 2, 0, w, h, [4, 4, w / 2, w / 2]); c.fill(); c.save(); c.clip(); c.fillStyle = '#dce319'; c.fillRect(-w, h * (1 - fill * .9) + Math.sin(t * 3) * 3, w * 2, h); c.restore(); c.strokeStyle = ink; c.lineWidth = w * .07; c.stroke(); c.fillStyle = ink; for (let i = 1; i < 5; i++) c.fillRect(w * .16, h * (.2 + i * .13), w * .3, 3); c.fillRect(-w * .64, -w * .16, w * 1.28, w * .3); c.restore();
+  };
+}
+
+return { march, sniff, bleed, map, smuggle, brew, watch, witness, release, refuse, count, scan, sow, tally, test, inspect, dip, made };
 })();
