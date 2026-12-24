@@ -1,11 +1,11 @@
 # Original loop: 82 bpm, D minor, 36 bars. Everything is synthesised here; no samples.
 import numpy as np, wave, sys
-sr=32000; bpm=82; beat=60/bpm; bars=36; beat=round(144*beat*sr/4096)*4096/sr/144; N=int(round(bars*4*beat*sr/4096))*4096; rng=np.random.default_rng(16)
+sr=32000; bpm=82; beat=60/bpm; bars=36; beat=825*4096/sr/144; N=int(round(bars*4*beat*sr/4096))*4096; rng=np.random.default_rng(16)
 f0=lambda m:440*2**((m-69)/12)
 bus={k:np.zeros((N,2)) for k in('drum','kick','bass','keys','pad','lead','clav')}
 def put(b,x,t,g=1.,pan=0.):
     i=int(t*sr)%N; idx=(i+np.arange(len(x)))%N
-    np.add.at(bus[b][:,0],idx,x*g*np.sqrt((1-pan)/2)*1.414); np.add.at(bus[b][:,1],idx,x*g*np.sqrt((1+pan)/2)*1.414)
+    bus[b][idx,0]+=x*g*np.sqrt((1-pan)/2)*1.414; bus[b][idx,1]+=x*g*np.sqrt((1+pan)/2)*1.414
 F=np.fft.rfftfreq(N,1/sr)
 def filt(x,h): return np.fft.irfft(np.fft.rfft(x,axis=0)*h[:,None],N,axis=0)
 lp=lambda fc,o=2:1/np.sqrt(1+(F/fc)**(2*o)); hp=lambda fc,o=2:1-0 if fc<=0 else 1/np.sqrt(1+(fc/np.maximum(F,1e-3))**(2*o))
@@ -112,9 +112,15 @@ drum=filt(np.tanh(b['drum']*1.5),lp(9000,1)); kk=filt(b['kick'],lp(5000)); bs=fi
 lead=filt(b['lead'],lp(3200)*hp(300)); cl=filt(b['clav'],hp(260)); pad=filt(b['pad'],lp(1100)*hp(110))
 env=np.abs(b['kick']).max(1); w=np.exp(-np.arange(N)/(.11*sr)); env=np.fft.irfft(np.fft.rfft(env)*np.fft.rfft(w),N); duck=(1-.42*np.clip(env/env.max(),0,1))[:,None]
 cr=np.zeros((N,2)); n=int(N/sr*13); cr[rng.integers(0,N,n),rng.integers(0,2,n)]=rng.exponential(.35,n)*rng.choice([-1,1],n); cr=filt(cr,lp(5200)*hp(900))*1.1+filt(rng.normal(0,1,(N,2)),lp(4200)*hp(500))*.0035
-kk*=.8; bs*=.8; drum*=1.6; keys*=1.35; pad*=1.1; lead*=1.25; cl*=5; cr*=2.4
+# overtones of the bass between 130 and 900 Hz, so small speakers carry the line too
+grit=filt(np.tanh(b['bass']*2.6),lp(900)*hp(130,3))
+OLD=bs*.8*.92*duck; bs=bs*1.2+grit*.62
+kk*=.8; drum*=1.6; keys*=1.35; pad*=1.1; lead*=1.25; cl*=5; cr*=2.4
 mix=kk*.95+drum*.8+rev(drum,.9,300,5200,1)*.16+bs*.92*duck+(keys*.95+pad*1.15)*duck+rev(keys,2.4,250,3400,2)*.3+lead*.95+dub(lead,beat*.75,.5)*.75+rev(lead,3.2,300,3600,3)*.45+cl*.8+dub(cl,beat*.75,.42)*.5+rev(pad,3,200,2600,4)*.35+cr
-mix=filt(mix,hp(30)*(1+.7*np.exp(-((np.log2(np.maximum(F,1)/2600))/1.1)**2))); mix/=np.sqrt((mix**2).mean()); mix=np.tanh(mix*.23)/1.02; mix*=.89/np.abs(mix).max()
+mix=filt(mix,hp(30)*(1+.7*np.exp(-((np.log2(np.maximum(F,1)/2600))/1.1)**2))); mix/=np.sqrt((mix**2).mean()); mix=np.tanh(mix*.21)/1.02; mix*=.84/np.abs(mix).max()
+hi=lambda x:np.sqrt((filt(x,hp(150,4))**2).mean()); al=lambda x:np.sqrt((x**2).mean())
+NEW=bs*.92*duck
+print('bass gain dB: full',20*np.log10(al(NEW)/al(OLD)),'above 150 Hz',20*np.log10(hi(NEW)/hi(OLD)))
 print('loop s',N/sr,'rms dB',20*np.log10(np.sqrt((mix**2).mean())),'seam',np.abs(mix[0]-mix[-1]).max(),'typ step',np.abs(np.diff(mix,axis=0)).max())
 for k,v in dict(kick=kk*.95,drum=drum*.8,bass=bs*.92,keys=keys,pad=pad*1.15,lead=lead,clav=cl*.8,noise=cr).items(): print(k,round(20*np.log10(np.sqrt((v**2).mean())/np.sqrt(((kk*.95)**2).mean())),1))
 P=(np.abs(np.fft.rfft(mix.mean(1)))**2); E=[30,60,120,250,500,1000,2000,4000,8000,15900]
