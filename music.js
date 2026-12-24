@@ -5,7 +5,7 @@ const b = document.getElementById('sound');
 let ctx, gain, on = false, ready = null, stop = 0;
 const show = () => b.setAttribute('aria-pressed', on);
 async function load() {
-  const buf = await ctx.decodeAudioData(await (await fetch('music.mp3')).arrayBuffer());
+  const buf = await ctx.decodeAudioData(await (await fetch('music.mp3?v=5')).arrayBuffer());
   const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.loopStart = PAD; s.loopEnd = PAD + LOOP;
   s.connect(gain); s.start(0, PAD);
 }
