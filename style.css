@@ -69,3 +69,4 @@ footer li a:hover{background:#1b0f14;color:#fff6e3}
 @media(max-height:680px){.scene h2{font-size:clamp(56px,15vh,110px)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 @media(max-width:1000px){footer{padding-top:76px}}
+footer a{overflow-wrap:anywhere}
