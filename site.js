@@ -1,28 +1,18 @@
 {
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const main = document.getElementById('main'), rail = document.getElementById('rail'), list = document.getElementById('srclist');
-main.insertAdjacentHTML('beforeend', STORIES.map(s => `
-<section id="${s.id}" class="scene" data-scene="${s.id}" style="--bg:${s.bg};--ink:${s.ink}">
-  <canvas aria-hidden="true"></canvas>
-  ${s.big ? `<p class="fig" style="margin:0"><b class="big">${s.big}</b><span>${s.small}</span></p>` : ''}
-  <p class="hint" aria-hidden="true">${s.hint}</p>
-  <div class="copy"><h2>${s.verb}</h2>
-    <p class="fact">${s.fact}<a class="where" href="#src-${s.id}">${s.where}</a></p>
-    <p class="ask">${s.ask}</p></div>
-</section>`).join(''));
-rail.innerHTML = STORIES.map(s => `<a href="#${s.id}" aria-label="${s.verb}"><i></i><b>${s.verb}</b></a>`).join('');
-list.innerHTML = STORIES.map(s => s.src.map((x, i) => `<li${i ? '' : ` id="src-${s.id}"`}><a href="${x[1]}">${x[0]}</a></li>`).join('')).join('');
+const rail = document.getElementById('rail');
+rail.innerHTML = [...document.querySelectorAll('.scene:not(.hero)')].map(e => { const v = e.querySelector('h2').firstChild.textContent.trim(); return `<a href="#${e.id}" aria-label="${v}"><i></i><b>${v}</b></a>`; }).join('');
 
 const all = [...document.querySelectorAll('.scene')].map(el => {
   const cv = el.querySelector('canvas'), c = cv.getContext('2d');
-  const o = { el, cv, c, p:{x:0,y:0,on:false,down:false,used:false,taps:[]}, seen:false, t:0, draw:null };
+  const o = { el, cv, c, p:{x:0,y:0,v:0,on:false,down:false,used:false,taps:[]}, seen:false, t:0, draw:null };
   const size = () => {
     const r = el.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 1.75);
     if (o.W === r.width && o.H === r.height) return;
     o.W = r.width; o.H = r.height; cv.width = r.width * d; cv.height = r.height * d; o.d = d;
     o.draw = null; if (still) once(o);
   };
-  const at = e => { const r = cv.getBoundingClientRect(); o.p.x = e.clientX - r.left; o.p.y = e.clientY - r.top; o.p.on = true; o.p.used = true; el.classList.add('used'); if (still) once(o); };
+  const at = e => { const r = cv.getBoundingClientRect(); const x = e.clientX - r.left, y = e.clientY - r.top; if (o.p.on) o.p.v = Math.min(60, o.p.v + Math.hypot(x - o.p.x, y - o.p.y) * .3); o.p.x = x; o.p.y = y; o.p.on = true; o.p.used = true; el.classList.add('used'); if (still) once(o); };
   cv.addEventListener('pointermove', at);
   cv.addEventListener('pointerdown', e => { o.p.down = true; at(e); o.p.taps.push([o.p.x, o.p.y]); if (still) once(o); });
   for (const n of ['pointerup','pointercancel']) addEventListener(n, () => { o.p.down = false; });
@@ -49,11 +39,11 @@ const sized = new ResizeObserver(() => all.forEach(o => o.seen && o.size()));
 all.forEach(o => { seeing.observe(o.el); here.observe(o.el); });
 sized.observe(document.body);
 const foot = new IntersectionObserver(es => document.body.classList.toggle('nofoot', es[0].isIntersecting), { rootMargin:'-35% 0px 0px' });
-foot.observe(document.getElementById('sources'));
+foot.observe(document.getElementById('act'));
 let last = 0;
 function loop(n) {
   const dt = Math.min(.05, (n - last) / 1000); last = n;
-  for (const o of all) if (o.seen) { o.t += dt; once(o); }
+  for (const o of all) if (o.seen) { o.t += dt; o.p.v *= .92; once(o); }
   requestAnimationFrame(loop);
 }
 if (!still) requestAnimationFrame(loop);

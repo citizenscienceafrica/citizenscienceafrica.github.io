@@ -10,19 +10,19 @@ const poly = (c, pts, f) => { c.fillStyle = f; c.beginPath(); pts.forEach((p, i)
 // Printed dots that shrink towards one side: the texture shared by all scenes
 const dots = (c, x, y, w, h, step, col, f) => { c.fillStyle = col; c.beginPath(); let row = 0; for (let j = y; j < y + h; j += step * .5, row++) for (let i = x + (row % 2) * step / 2; i < x + w; i += step) { const r = f(i, j) * step * .5; if (r > .3) { c.moveTo(i + r, j); c.arc(i, j, r, 0, TAU); } } c.fill(); };
 // Where the picture sits: right of centre on wide screens, upper middle on phones
-const spot = (W, H) => W > 760 ? { x:W * .66, y:H * .4, r:Math.min(W * .27, H * .34) } : { x:W * .52, y:H * .39, r:Math.min(W * .4, H * .21) };
+const spot = (W, H) => W > 760 ? { x:W * .66, y:H * .4, r:Math.min(W * .27, H * .34) } : { x:W * .52, y:H * .29, r:Math.min(W * .4, H * .2) };
 
 /* A march of people carrying instruments where placards would be */
 function march(W, H, d) {
   const [bg, b] = sheet(W, H, d), wide = W > 760;
-  const sx = wide ? W * .7 : W * .56, sy = wide ? H * .56 : H * .63, sr = wide ? Math.min(W * .3, H * .5) : W * .5;
+  const sx = wide ? W * .7 : W * .56, sy = wide ? H * .56 : H * .72, sr = wide ? Math.min(W * .3, H * .5) : W * .46;
   dots(b, 0, 0, W, H, 13, '#f0430c', (x, y) => Math.max(0, (y / H - .25)) * .9);
   disc(b, sx, sy, sr, '#ffd02e');
   b.save(); b.beginPath(); b.arc(sx, sy, sr, 0, TAU); b.clip();
   dots(b, sx - sr, sy - sr, sr * 2, sr * 2, 11, '#ff8a1c', (x, y) => Math.max(0, (y - sy) / sr + .1) * 1.05); b.restore();
   const n = Math.max(7, Math.round(W / 105)), ink = '#1b0f14', tops = ['bucket','phone','drone','pill','dish','vial','lens','drop'];
   const R = rng(77), P = Array.from({ length:n }, (_, i) => ({ x:(i + .5) / n * W + (R() - .5) * 26, s:.85 + R() * .3, k:tops[i % 8], q:R() * TAU, l:R() * .5 + 1.15, tilt:(R() - .5) * .16 }));
-  const u = wide ? Math.min(H * .108, 120) : Math.min(H * .1, 92);
+  const u = wide ? Math.min(H * (H < 780 ? .088 : .108), 120) : Math.min(H * .088, 84);
   function tool(c, k, s, t) {
     const y = '#fff3d6';
     if (k === 'bucket') { poly(c, [[-.3*s,-.6*s],[.3*s,-.6*s],[.22*s,0],[-.22*s,0]], ink); c.strokeStyle = ink; c.lineWidth = s*.05; c.beginPath(); c.arc(0,-.6*s,.29*s,Math.PI,0); c.stroke(); disc(c,0,-.3*s,.12*s,'#dce319'); }
@@ -35,12 +35,19 @@ function march(W, H, d) {
     if (k === 'drop') { c.fillStyle = '#c40d2c'; c.beginPath(); c.moveTo(0,-.8*s); c.bezierCurveTo(.12*s,-.55*s,.3*s,-.42*s,.3*s,-.25*s); c.arc(0,-.25*s,.3*s,0,Math.PI); c.bezierCurveTo(-.3*s,-.42*s,-.12*s,-.55*s,0,-.8*s); c.fill(); }
   }
   function person(c, o, t, p) {
-    const s = u * o.s, step = Math.sin(t * 2.6 + o.q), x = o.x, y = H * .97 + Math.abs(step) * -5;
-    const lean = o.tilt + step * .025 + (p.on ? (p.x - x) / W * .3 : 0), top = -s * (1 + o.l), hx = s * .2;
+    o.up = (o.up || 0) + ((p.on ? Math.max(0, 1 - Math.abs(p.x - o.x) / 190) : 0) - (o.up || 0)) * .12;
+    const s = u * o.s * (1 + o.up * .16), step = Math.sin(t * 2.6 + o.q), x = o.x, y = H * .97 + Math.abs(step) * -5;
+    const lean = o.tilt + step * .025 + (p.on ? Math.max(-1, Math.min(1, (p.x - x) / 260)) * .2 : 0), top = -s * (1 + o.l + o.up * .25), hx = s * .2;
     c.save(); c.translate(x, y);
     line(c, [[-.1*s,-.7*s],[(-.12-.12*step)*s,.2*s]], .15*s, ink); line(c, [[.08*s,-.7*s],[(.1+.12*step)*s,.2*s]], .15*s, ink);
     c.fillStyle = ink; c.beginPath(); c.moveTo(-.21*s,-1.25*s); c.quadraticCurveTo(0,-1.42*s,.21*s,-1.25*s); c.lineTo(.24*s,-.5*s); c.lineTo(-.24*s,-.5*s); c.fill();
     disc(c, 0, -1.6*s, .17*s, ink);
+    if (o.k === 'drone') { // the drone flies free; its pilot holds the controller
+      const cy = -.98*s; c.save(); c.translate(.12*s + Math.sin(t * .7 + o.q) * s * .35 + (p.on ? (p.x - x) * .12 : 0), top - .95*s + Math.sin(t * 1.3 + o.q) * s * .14); c.rotate(Math.cos(t * .7 + o.q) * .09); tool(c, 'drone', s * 1.25, t + o.q); c.restore();
+      line(c, [[.16*s,-1.2*s],[.42*s,-1.0*s],[.3*s,cy]], .1*s, ink); line(c, [[-.15*s,-1.2*s],[-.16*s,-.92*s],[.1*s,cy]], .1*s, ink);
+      line(c, [[.32*s,cy - .05*s],[.4*s,cy - .34*s]], .035*s, ink); c.fillStyle = '#fff3d6'; c.strokeStyle = ink; c.lineWidth = .04*s; c.beginPath(); c.roundRect(.03*s, cy - .1*s, .36*s, .19*s, .05*s); c.fill(); c.stroke(); disc(c, .12*s, cy, .035*s, ink); disc(c, .3*s, cy, .035*s, '#e0147f');
+      c.restore(); return;
+    }
     c.save(); c.translate(hx, -1.0*s); c.rotate(lean); line(c, [[0,.3*s],[0,top]], .05*s, ink); c.translate(0, top); tool(c, o.k, s * .95, t + o.q); c.restore();
     line(c, [[.15*s,-1.2*s],[.36*s,-.98*s],[hx - Math.sin(lean)*-.3*s,-1.3*s]], .1*s, ink); line(c, [[-.15*s,-1.2*s],[-.2*s,-.9*s],[hx,-.88*s]], .1*s, ink);
     c.restore();
@@ -58,18 +65,21 @@ function sniff(W, H, d) {
   b.fillStyle = ink; b.fillRect(S.x + r * .12, base - r * .32, r * 1.25, r * .32);
   for (let i = 0; i < 3; i++) { b.beginPath(); b.arc(S.x + r * (.3 + i * .4), base - r * .32, r * .15, Math.PI, 0); b.fill(); }
   b.fillRect(0, base, W, 5);
-  let fill = .35; const Q = Array.from({ length:190 }, () => ({ l:R(), k:R(), q:R() * TAU, s:R() }));
+  let fill = .35, work = 0, ph = 0, lt = 0; const Q = Array.from({ length:190 }, () => ({ l:R(), k:R(), q:R() * TAU, s:R() }));
   return (c, t, p) => {
     c.drawImage(bg, 0, 0, W, H);
-    const pull = p.down ? 1 : .45 + .35 * Math.sin(t * .8);
-    fill += ((p.down ? 1 : .55 + .2 * Math.sin(t * .8)) - fill) * .03;
+    work += (Math.min(1, p.v / 9) - work) * .08; ph += (t - lt) * (2 + work * 12); lt = t;
+    const pull = Math.max(work, .45 + .35 * Math.sin(t * .8));
+    fill += (.35 + .15 * Math.sin(t * .8) + work * .65 - fill) * .04;
     const mx = bx, my = by - bh * 1.38;
     for (const q of Q) {
       const l = (q.l + t * (.07 + .05 * q.s)) % 1, st = stacks[(q.k * 3) | 0], x0 = st[0], y0 = base - r * st[1];
       const fx = x0 - l * r * (1.1 + q.s) + Math.sin(l * 9 + q.q) * r * .1, fy = y0 - Math.sin(l * 2.3) * r * (.25 + q.s * .5);
       const g = q.s < .62 ? Math.pow(l, 2.4) * Math.min(1, pull + .35) : 0;
       const x = fx + (mx - fx) * g, y = fy + (my - fy) * g;
-      disc(c, x, y, r * (.035 + .13 * Math.sin(l * Math.PI)) * (1 - g * .8), q.k > .5 ? ink : '#6f7300');
+      q.dx = (q.dx || 0) * .93; q.dy = (q.dy || 0) * .93;
+      if (p.on) { const ax = x + q.dx - p.x, ay = y + q.dy - p.y, m = Math.hypot(ax, ay) + 1, z = r * .75; if (m < z) { q.dx += ax / m * (1 - m / z) * r * .06; q.dy += ay / m * (1 - m / z) * r * .06; } }
+      disc(c, x + q.dx, y + q.dy, r * (.035 + .13 * Math.sin(l * Math.PI)) * (1 - g * .8), q.k > .5 ? ink : '#6f7300');
     }
     // bag inside a cut-away bucket
     c.fillStyle = '#fffbe0'; c.strokeStyle = ink; c.lineWidth = r * .045; c.lineJoin = 'round';
@@ -79,22 +89,22 @@ function sniff(W, H, d) {
     line(c, [[bx, by - bh * .85], [bx, my]], r * .07, ink); poly(c, [[bx - r * .17, my - r * .06], [bx + r * .17, my - r * .06], [bx + r * .04, my + r * .09], [bx - r * .04, my + r * .09]], ink);
     c.fillStyle = ink; c.beginPath(); c.roundRect(bx - bw * 1.12, by - bh * 1.1, bw * 2.24, bh * .13, 4); c.fill();
     // hand pump
-    const k = Math.sin(t * (p.down ? 9 : 2)) * r * .07, px = bx - bw * 1.45;
+    const k = Math.sin(ph) * r * .07, px = bx - bw * 1.45;
     if (px > r * .1) { line(c, [[bx - bw * .92, by - bh * .7], [px, by - bh * .7], [px, by - bh * .5]], r * .04, ink); c.fillStyle = ink; c.fillRect(px - r * .07, by - bh * .5, r * .14, bh * .5); line(c, [[px, by - bh * .5], [px, by - bh * .62 - k]], r * .03, ink); line(c, [[px - r * .1, by - bh * .64 - k], [px + r * .1, by - bh * .64 - k]], r * .05, ink); }
   };
 }
 
 /* Fifty drops, one per resident tested; all hold lead, half at dangerous levels */
 function bleed(W, H, d) {
-  const wide = W > 760, x0 = wide ? W * .4 : W * .05, x1 = wide ? W * .94 : W * .88, y0 = wide ? H * .1 : H * .235, y1 = wide ? H * .6 : H * .58;
+  const wide = W > 760, x0 = wide ? W * .4 : W * .05, x1 = wide ? W * .94 : W * .88, y0 = wide ? H * .08 : H * .1, y1 = wide ? H * .55 : H * .46;
   const cols = 10, cw = (x1 - x0) / cols, ch = (y1 - y0) / 5, s = Math.min(cw * .46, ch * .36), R = rng(31);
   const D = Array.from({ length:50 }, (_, i) => ({ x:x0 + cw * (i % 10 + .5), y:y0 + ch * ((i / 10 | 0) + .55), q:R() * TAU, k:R(), v:0 }));
   [...D].sort((a, b) => a.k - b.k).forEach((o, i) => o.lv = i < 25 ? .62 + R() * .25 : .16 + R() * .2);
   const path = (c, s) => { c.beginPath(); c.moveTo(0, -1.5 * s); c.bezierCurveTo(.3 * s, -.85 * s, s, -.4 * s, s, .15 * s); c.arc(0, .15 * s, s, 0, Math.PI); c.bezierCurveTo(-s, -.4 * s, -.3 * s, -.85 * s, 0, -1.5 * s); c.closePath(); };
   return (c, t, p) => {
     for (const o of D) {
-      const near = p.on ? Math.max(0, 1 - Math.hypot(p.x - o.x, p.y - o.y) / (s * 4)) : 0;
-      o.v += (near - o.v) * .15; const g = s * (1 + o.v * .55 + .03 * Math.sin(t * 2 + o.q));
+      const near = p.on ? Math.max(0, 1 - Math.hypot(p.x - o.x, p.y - o.y) / (s * 5.5)) : 0;
+      o.v += (near - o.v) * .15; const g = s * (1 + o.v * .8 + .03 * Math.sin(t * 2 + o.q));
       c.save(); c.translate(o.x, o.y); c.save(); c.translate(g * .16, g * .16); path(c, g); c.fillStyle = '#f58a99'; c.fill(); c.restore();
       path(c, g); c.fillStyle = '#c40d2c'; c.fill(); c.clip();
       const top = g * 1.15 - g * 2.4 * (o.lv + o.v * .12); c.fillStyle = '#2a0710'; c.beginPath(); c.moveTo(-g * 1.2, g * 1.3);
@@ -147,7 +157,7 @@ function smuggle(W, H, d) {
     const pink = k % 3; c.fillStyle = '#04211e'; c.beginPath(); c.roundRect(-L / 2, -T / 2, L, T, T / 2); c.fill();
     c.fillStyle = ['#ff5fa2','#ffd02e','#ff5a1f'][pink]; c.beginPath(); c.roundRect(-L / 2 + 1, -T / 2 + 1, L / 2 - 1, T - 2, [T / 2, 0, 0, T / 2]); c.fill();
     c.fillStyle = '#fff'; c.beginPath(); c.roundRect(0, -T / 2 + 1, L / 2 - 1, T - 2, [0, T / 2, T / 2, 0]); c.fill(); SPR.push(v); }
-  const rx = wide ? W * .36 : W * .52, ry = wide ? H * .36 : H * .2, cx = wide ? W * .66 : W * .5, cy = wide ? H * .38 : H * .41;
+  const rx = wide ? W * .36 : W * .52, ry = wide ? H * .36 : H * .2, cx = wide ? W * .66 : W * .5, cy = wide ? H * .35 : H * .31;
   const N = Array.from({ length:5000 }, () => { const q = R() * TAU, m = Math.pow(R(), .55); const x = cx + Math.cos(q) * rx * m, y = cy + Math.sin(q) * ry * m * (1 + .1 * Math.sin(q * 3)); return { x, y, hx:x, hy:y, k:R() * 48 | 0, vx:0, vy:0 }; });
   const [bg, b] = sheet(W, H, d); dots(b, 0, 0, W, H, 15, '#008d7e', (x, y) => .15 + .5 * y / H);
   return (c, t, p) => {
@@ -159,7 +169,7 @@ function smuggle(W, H, d) {
 
 /* Colonies spread in a petri dish */
 function brew(W, H, d, still) {
-  const S = spot(W, H), wide = W > 760, r = wide ? Math.min(W * .3, H * .4) : W * .42, cx = S.x, cy = wide ? H * .42 : H * .42, R = rng(21), [bg, b] = sheet(W, H, d);
+  const S = spot(W, H), wide = W > 760, r = wide ? Math.min(W * .3, H * .4) : W * .42, cx = S.x, cy = wide ? H * .42 : H * .31, R = rng(21), [bg, b] = sheet(W, H, d);
   dots(b, 0, 0, W, H, 16, '#c20a6b', (x, y) => Math.max(0, 1 - Math.hypot(x - cx, y - cy) / (r * 2)) * .9);
   disc(b, cx + r * .05, cy + r * .07, r * 1.07, '#8d0650'); disc(b, cx, cy, r * 1.07, '#fff3e6'); disc(b, cx, cy, r, '#ffd9a8'); b.strokeStyle = '#e0147f'; b.lineWidth = 3; b.beginPath(); b.arc(cx, cy, r, 0, TAU); b.stroke();
   const cols = ['#1546d8','#00a08f','#e0147f','#ff5a1f','#5b1046'], rods = [], max = 1100, l = r * .06;
@@ -172,7 +182,8 @@ function brew(W, H, d, still) {
     const dt = Math.min(.05, t - lt); lt = t; grow(dt * .5);
     while (p.taps.length) seed(...p.taps.pop()); if (p.on && t - lf > .12) { lf = t; if (rods.length > max - 80) rods.splice(0, 60); seed(p.x, p.y); }
     c.drawImage(bg, 0, 0, W, H); c.lineCap = 'round';
-    for (const o of rods) { const w = Math.sin(t * 3 + o.x) * .16, dx = Math.cos(o.q + w) * l * .55, dy = Math.sin(o.q + w) * l * .55; c.strokeStyle = o.col; c.lineWidth = l * .72; c.beginPath(); c.moveTo(o.x - dx, o.y - dy); c.lineTo(o.x + dx, o.y + dy); c.stroke(); disc(c, o.x + dx * .4, o.y + dy * .4, l * .13, '#fff3e6'); }
+    for (const o of rods) { let w = Math.sin(t * 3 + o.x) * .16; if (p.on) { const ax = p.x - o.x, ay = p.y - o.y, m = Math.hypot(ax, ay) + 1; if (m < r * .7) { const k = 1 - m / (r * .7); w += Math.sin(Math.atan2(ay, ax) - o.q) * k * 1.2; if (m > l) { o.x += ax / m * k * .7; o.y += ay / m * k * .7; } } }
+      const dx = Math.cos(o.q + w) * l * .55, dy = Math.sin(o.q + w) * l * .55; c.strokeStyle = o.col; c.lineWidth = l * .72; c.beginPath(); c.moveTo(o.x - dx, o.y - dy); c.lineTo(o.x + dx, o.y + dy); c.stroke(); disc(c, o.x + dx * .4, o.y + dy * .4, l * .13, '#fff3e6'); }
     c.strokeStyle = '#ffffffcc'; c.lineWidth = r * .035; c.beginPath(); c.arc(cx, cy, r * .93, 3.5, 4.4); c.stroke();
   };
 }
@@ -196,12 +207,14 @@ function watch(W, H, d) {
     honey:(c, s) => { for (const [x,y] of [[0,-.26],[-.24,.12],[.24,.12]]) { c.fillStyle = y<0?'#ff9b1a':'#063d2c'; c.beginPath(); for (let i=0;i<6;i++) c.lineTo((x+Math.sin(i*TAU/6)*.23)*s,(y+Math.cos(i*TAU/6)*.23)*s); c.fill(); } },
     hand:(c, s) => { c.strokeStyle = '#c40d2c'; c.lineCap = 'round'; c.lineWidth = .13*s; for (let i=0;i<4;i++) { c.beginPath(); c.moveTo((-.2+i*.14)*s,.1*s); c.lineTo((-.27+i*.18)*s,(-.42+Math.abs(i-1.5)*.08)*s); c.stroke(); } c.beginPath(); c.moveTo(.2*s,.25*s); c.lineTo(.46*s,0); c.stroke(); c.fillStyle='#c40d2c'; c.beginPath(); c.roundRect(-.28*s,0,.52*s,.5*s,.16*s); c.fill(); }
   }, K = Object.keys(icon);
-  const s0 = wide ? 38 : 26, pins = []; let n = 0, next = 1.6;
+  const s0 = wide ? 38 : 26, pins = []; let n = 0, next = 1.6, was = null, glow = 0;
   const put = (x, y, t) => { pins.push({ x, y, t, k:K[n++ % 6] }); if (pins.length > 26) pins.shift(); };
   (wide ? [[.5,.24],[.62,.45],[.76,.2],[.88,.42],[.4,.44],[.72,.56]] : [[.2,.32],[.5,.4],[.8,.3],[.3,.5],[.72,.52]]).forEach(q => put(q[0] * W, q[1] * H, -9));
   return (c, t, p) => {
     c.drawImage(bg, 0, 0, W, H);
     while (p.taps.length) { const [x, y] = p.taps.pop(); put(x, y, t); }
+    if (p.on) { if (!was || Math.hypot(p.x - was[0], p.y - was[1]) > (wide ? 120 : 70)) { if (p.y < H * .72) put(p.x, p.y, t); was = [p.x, p.y]; } glow += (1 - glow) * .1; } else glow *= .9;
+    if (glow > .02) { const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, s0 * 6); g.addColorStop(0, `rgba(239,245,138,${.6 * glow})`); g.addColorStop(1, 'rgba(239,245,138,0)'); c.fillStyle = g; c.fillRect(p.x - s0 * 6, p.y - s0 * 6, s0 * 12, s0 * 12); }
     if (!p.used && t > next && n < 14) { next = t + 1.6; put(W * (wide ? .38 + R() * .55 : .12 + R() * .74), H * (.25 + R() * .3), t); }
     for (const o of pins) { const a = Math.min(1, (t - o.t) * 4), s = s0 * (a < 1 ? 1.25 * a : 1), w = ((t * .6 + o.x) % 1.6) / 1.6;
       c.strokeStyle = `rgba(239,245,138,${1 - w})`; c.lineWidth = 3; c.beginPath(); c.ellipse(o.x, o.y, s0 * 1.7 * w, s0 * .6 * w, 0, 0, TAU); c.stroke();
@@ -225,7 +238,7 @@ function witness(W, H, d) {
   const px = wide ? 30 : 20, cols = Math.ceil(W / px), rows = Math.ceil(H / px), [m, mc] = sheet(cols, rows, 1); mc.drawImage(A, 0, 0, W * d, H * d, 0, 0, W / px, H / px);
   let x = W * .62, y = H * .34; const r = Math.min(W, H) * (wide ? .25 : .27);
   return (c, t, p) => {
-    const tx = p.on ? p.x : W * (wide ? .64 : .5) + Math.sin(t * .4) * W * .16, ty = p.on ? p.y : H * .36 + Math.sin(t * .63) * H * .1; x += (tx - x) * .12; y += (ty - y) * .12;
+    const tx = p.on ? p.x : W * (wide ? .64 : .5) + Math.sin(t * .4) * W * .16, ty = p.on ? p.y : H * (wide ? .36 : .28) + Math.sin(t * .63) * H * .08; x += (tx - x) * .12; y += (ty - y) * .12;
     c.imageSmoothingEnabled = false; c.drawImage(m, 0, 0, cols * px, rows * px); c.imageSmoothingEnabled = true;
     c.save(); c.beginPath(); c.arc(x, y, r, 0, TAU); c.clip(); const z = 1.7; c.translate(x, y); c.scale(z, z); c.translate(-x, -y); c.drawImage(A, 0, 0, W, H); c.restore();
     c.strokeStyle = '#20120a'; c.lineWidth = 9; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
@@ -236,7 +249,7 @@ function witness(W, H, d) {
 
 /* One mosquito the size of the argument, and a swarm */
 function release(W, H, d) {
-  const wide = W > 760, S = spot(W, H), r = wide ? Math.min(W * .3, H * .4) : W * .42, cx = wide ? W * .66 : W * .54, cy = H * (wide ? .36 : .42), ink = '#101826', R = rng(8), [bg, b] = sheet(W, H, d);
+  const wide = W > 760, S = spot(W, H), r = wide ? Math.min(W * .3, H * .4) : W * .42, cx = wide ? W * .66 : W * .54, cy = H * (wide ? .36 : .32), ink = '#101826', R = rng(8), [bg, b] = sheet(W, H, d);
   disc(b, cx, cy, r * 1.08, '#fff6e3'); b.save(); b.beginPath(); b.arc(cx, cy, r * 1.08, 0, TAU); b.clip(); dots(b, cx - r * 1.1, cy - r * 1.1, r * 2.2, r * 2.2, 13, '#ffb8a0', (x, y) => Math.max(0, (y - cy) / r) * .95); b.restore();
   const sw = Array.from({ length:wide ? 90 : 50 }, () => ({ x:R() * W, y:R() * H * .7, vx:0, vy:0, q:R() * TAU, s:.6 + R() * .7 }));
   function bug(c, s, t, big) { // faces left
@@ -250,34 +263,39 @@ function release(W, H, d) {
     c.fillStyle = ink; c.beginPath(); c.ellipse(-.07*s,-.05*s,.17*s,.14*s,-.4,0,TAU); c.fill(); disc(c,-.27*s,.02*s,.085*s,ink);
     if (big) { disc(c,-.29*s,.01*s,.05*s,'#e0147f'); disc(c,-.305*s,-.005*s,.014*s,'#fff'); line(c,[[-.32*s,.06*s],[-.62*s,.36*s]],s*.022,ink); for (const v of [-.1,.02]) { line(c,[[-.32*s,-.03*s],[-.56*s,(-.02+v)*s]],s*.012,ink); for (let i = 1; i < 5; i++) line(c,[[(-.32-i*.05)*s,(-.03+i*.02*(v*8+.1))*s],[(-.35-i*.05)*s,(-.1+v*.5)*s]],s*.006,ink); } }
   }
+  let mx = 0, my = 0;
   return (c, t, p) => {
     c.drawImage(bg, 0, 0, W, H);
-    c.save(); c.translate(cx - r * .04, cy + Math.sin(t * 1.7) * r * .03); c.rotate(-.08 + (p.on ? (p.x - cx) / W * .2 : 0)); bug(c, r * 1.05, t, true); c.restore();
+    mx += ((p.on ? (p.x - cx) / W : 0) - mx) * .07; my += ((p.on ? (p.y - cy) / H : 0) - my) * .07;
+    c.save(); c.translate(cx - r * .04 + mx * r * .5, cy + my * r * .4 + Math.sin(t * 1.7) * r * .03); c.rotate(-.08 + my * .5 - mx * .35); bug(c, r * 1.05, t, true); c.restore();
     const hit = p.down;
     for (const o of sw) { o.vx += Math.cos(o.q + t * 1.7 * o.s) * .16; o.vy += Math.sin(o.q * 3 + t * 2.1) * .14; if (p.on) { const dx = o.x - p.x, dy = o.y - p.y, m = Math.hypot(dx, dy) + 1; if (hit && m < 200) { o.vx += dx / m * 2.4; o.vy += dy / m * 2.4; } else if (!hit && m < 420) { o.vx -= dx / m * .12; o.vy -= dy / m * .12; } }
-      o.vx *= .95; o.vy *= .95; o.x = (o.x + o.vx + W + 20) % (W + 20); o.y += o.vy; if (o.y < H * (wide && o.x > W * .36 ? .02 : .19)) o.vy += .3; if (o.y > H * .68) o.vy -= .5;
+      o.vx *= .95; o.vy *= .95; o.x = (o.x + o.vx + W + 20) % (W + 20); o.y += o.vy; if (o.y < H * .03) o.vy += .3; if (o.y > H * (wide ? .68 : .5)) o.vy -= .5;
       c.save(); c.translate(o.x, o.y); c.scale(o.vx > 0 ? -1 : 1, 1); bug(c, 17 * o.s, t + o.q, false); c.restore(); }
   };
 }
 
 /* An open palm made of genome letters; touch wipes them out */
 function refuse(W, H, d) {
-  const wide = W > 760, step = wide ? 17 : 11, h = wide ? H * .86 : H * .5, x0 = wide ? W * .7 : W * .53, y0 = wide ? H * .47 : H * .42, floor = H * (wide ? .77 : .64), R = rng(99);
+  const wide = W > 760, step = wide ? 17 : 11, h = wide ? H * .86 : H * .48, x0 = wide ? W * .7 : W * .53, y0 = wide ? H * .47 : H * .33, floor = H * (wide ? .77 : .53), R = rng(99);
   const [v, m] = sheet(W, H, 1); m.fillStyle = m.strokeStyle = '#fff'; m.lineCap = 'round'; m.translate(x0, y0); m.scale(h, h);
   const f = (x1, y1, x2, y2, w) => { m.lineWidth = w; m.beginPath(); m.moveTo(x1, y1); m.lineTo(x2, y2); m.stroke(); };
   f(-.13, .04, -.205, -.26, .083); f(-.045, .0, -.07, -.39, .088); f(.045, .0, .065, -.41, .088); f(.13, .04, .195, -.31, .083); f(-.1, .22, -.31, .0, .088);
   m.beginPath(); m.moveTo(-.18, .0); m.quadraticCurveTo(0, -.07, .178, .0); m.bezierCurveTo(.21, .2, .17, .34, .11, .42); m.lineTo(.11, .7); m.lineTo(-.1, .7); m.lineTo(-.1, .42); m.bezierCurveTo(-.17, .32, -.2, .2, -.18, 0); m.fill();
-  const px = m.getImageData(0, 0, W | 0, H | 0).data, G = [];
-  for (let y = step; y < floor; y += step) for (let x = step; x < W; x += step * .82) if (px[((y | 0) * (W | 0) + (x | 0)) * 4 + 3] > 90) G.push({ x, y, k:R() * 4 | 0, v:1, q:R() });
+  const px = m.getImageData(0, 0, W | 0, H | 0).data, G = [], F = [];
+  for (let y = step; y < floor; y += step) for (let x = step; x < W; x += step * .82) if (px[((y | 0) * (W | 0) + (x | 0)) * 4 + 3] > 90) G.push({ x, y, k:R() * 4 | 0, v:1, q:R() }); else F.push({ x, y, k:R() * 4 | 0, q:R() });
   const col = ['#ff8a1c','#ffd02e','#ff5a1f','#ffe9cf'];
   return (c, t, p) => {
     c.font = `700 ${step * 1.12}px Instrument, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-    const ax = p.on ? p.x : -999, sweep = p.used ? -999 : y0 + h * .5 - ((t * .12) % 1.4) * h, rr = Math.min(W, H) * .15;
+    const ax = p.on ? p.x : -999, sweep = p.used ? -999 : y0 + h * .5 - ((t * .12) % 1.4) * h, rr = Math.min(W, H) * .2;
+    if (p.on) for (const o of F) { const m = Math.hypot(o.x - ax, o.y - p.y); if (m < rr * 1.7) { c.globalAlpha = (1 - m / (rr * 1.7)) * .55; c.fillStyle = col[o.k]; c.fillText('ACGT'[(o.k + (t * 4 + o.q * 9 | 0)) % 4], o.x, o.y); } } // stray code follows the pointer
+    c.globalAlpha = 1;
     for (let k = 0; k < 4; k++) { c.fillStyle = col[k];
       for (const o of G) { if (o.k !== k) continue;
         if (Math.hypot(o.x - ax, o.y - p.y) < rr || Math.abs(o.y - sweep) < step * 1.3) o.v = -1.5 - o.q * 2; else o.v = Math.min(1, o.v + .03);
-        if (o.v <= 0) { c.fillRect(o.x - 1.5, o.y - 1.5, 3, 3); continue; }
-        const l = 'ACGT'[(k + ((t * .5 + o.q * 9) % 9 < .5 ? 1 : 0)) % 4]; if (o.v < 1) c.globalAlpha = o.v; c.fillText(l, o.x, o.y); c.globalAlpha = 1; } }
+        const ex = o.x - ax, ey = o.y - p.y, em = Math.hypot(ex, ey) + 1, ek = Math.max(0, 1 - em / (rr * 2)) * rr * .5; o.dx = (o.dx || 0) + (ex / em * ek - (o.dx || 0)) * .15; o.dy = (o.dy || 0) + (ey / em * ek - (o.dy || 0)) * .15; const X = o.x + o.dx, Y = o.y + o.dy;
+        if (o.v <= 0) { c.fillRect(X - 1.5, Y - 1.5, 3, 3); continue; }
+        const l = 'ACGT'[(k + ((t * .5 + o.q * 9) % 9 < .5 ? 1 : 0)) % 4]; if (o.v < 1) c.globalAlpha = o.v; c.fillText(l, X, Y); c.globalAlpha = 1; } }
   };
 }
 return { march, sniff, bleed, map, smuggle, brew, watch, witness, release, refuse };
