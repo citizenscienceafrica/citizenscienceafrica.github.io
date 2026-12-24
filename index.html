@@ -1,100 +1,42 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en-GB">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-
-  <title>River Observatory | Community water monitoring</title>
-
-  <meta
-    name="description"
-    content="River Observatory brings communities and researchers
-    together to understand and protect local rivers."
-  >
-
-  <link rel="stylesheet" href="./assets/css/style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Science without permission</title>
+<meta name="claude:search" content="A picture-led website about frontier and controversial citizen science in Africa. Nine full-screen interactive drawings, each with one verb, one short fact, one hard question and a source. Bold poster colours, very little text.">
+<meta name="description" content="Nine African communities that took science into their own hands.">
+<link rel="stylesheet" href="style.css">
 </head>
-
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
-
-  <header class="site-header">
-    <div class="container header-inner">
-      <a class="site-name" href="./">River Observatory</a>
-
-      <nav aria-label="Main navigation">
-        <a href="./" aria-current="page">Home</a>
-        <a href="./about.html">About</a>
-        <a href="./projects.html">Projects</a>
-        <a href="./contact.html">Contact</a>
-      </nav>
+<a class="skip" href="#sniff">Skip to the stories</a>
+<header>
+  <a class="brand" href="#top">Citizen Science Africa</a>
+  <a href="#sources">Sources</a>
+</header>
+<nav id="rail" aria-label="Stories"></nav>
+<main id="main">
+  <section id="top" class="scene hero" data-scene="march" style="--bg:#ff5a1f;--ink:#1b0f14">
+    <canvas aria-hidden="true"></canvas>
+    <div class="copy">
+      <h1>Science without permission</h1>
+      <p class="fact">Across Africa, people are taking the instruments into their own hands.</p>
     </div>
-  </header>
-
-  <main id="main">
-    <section class="hero">
-      <div class="container">
-        <p class="eyebrow">Community-led environmental research</p>
-
-        <h1>Understanding our rivers, together.</h1>
-
-        <p class="intro">
-          We bring communities and researchers together to monitor
-          water quality and support healthier freshwater ecosystems.
-        </p>
-
-        <a class="button" href="./projects.html">
-          Explore our projects
-        </a>
-      </div>
-    </section>
-
-    <section class="section container" aria-labelledby="work-title">
-      <h2 id="work-title">What we do</h2>
-
-      <div class="grid">
-        <article class="card">
-          <h3>Community monitoring</h3>
-          <p>
-            We support volunteers to collect useful observations
-            about their local rivers.
-          </p>
-        </article>
-
-        <article class="card">
-          <h3>Research partnerships</h3>
-          <p>
-            We connect local knowledge with scientific methods
-            and collaborative research.
-          </p>
-        </article>
-
-        <article class="card">
-          <h3>Open resources</h3>
-          <p>
-            We share practical guidance, project findings
-            and learning materials.
-          </p>
-        </article>
-      </div>
-    </section>
-
-    <section class="section container" aria-labelledby="join-title">
-      <h2 id="join-title">Get involved</h2>
-      <p>
-        Interested in collaborating or learning more about our work?
-      </p>
-      <a href="./contact.html">Contact the team</a>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <div class="container">
-      <p>River Observatory</p>
-      <p>
-        <a href="mailto:muraho@citizenscienceafrica.org">muraho@citizenscienceafrica.org</a>
-      </p>
-    </div>
-  </footer>
+  </section>
+</main>
+<footer id="sources">
+  <div class="ask">
+    <h2>What would you measure?</h2>
+    <a class="mail" href="mailto:muraho@citizenscienceafrica.org">muraho@citizenscienceafrica.org</a>
+  </div>
+  <div class="src">
+    <h3>Sources</h3>
+    <ul id="srclist"></ul>
+    <p>These stories belong to the communities who made them. They are not projects of this site. Every picture is a drawing made by code: the places, maps and satellite views shown are imaginary.</p>
+  </div>
+</footer>
+<script src="stories.js"></script>
+<script src="scenes.js"></script>
+<script src="site.js"></script>
 </body>
 </html>
